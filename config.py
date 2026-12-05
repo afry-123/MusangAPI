@@ -5,12 +5,13 @@ import os
 import shutil
 from dataclasses import dataclass, field
 
-_DEFAULT_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+_DEFAULT_BASE_DIR = "/tmp/muse2api" if _IS_VERCEL else os.path.dirname(os.path.abspath(__file__))
 
 
 def _load_dotenv():
     """自动加载项目根目录下的 .env 文件（不覆盖已存在的系统环境变量）。"""
-    base = os.environ.get("MUSE2API_HOME") or _DEFAULT_BASE_DIR
+    base = os.environ.get("MUSE2API_HOME") or os.path.dirname(os.path.abspath(__file__))
     env_path = os.path.join(base, ".env")
     if not os.path.isfile(env_path):
         return
@@ -71,7 +72,9 @@ class Config:
     # 浏览器
     chromium: str = field(default_factory=_detect_chromium)
     cdp_port: int = field(default_factory=lambda: int(_env("MUSE2API_CDP_PORT", "19210")))
-    home_dir: str = field(default_factory=lambda: _env("MUSE2API_HOME_DIR", os.path.expanduser("~")))
+    home_dir: str = field(
+        default_factory=lambda: _env("MUSE2API_HOME_DIR", "/tmp" if _IS_VERCEL else os.path.expanduser("~"))
+    )
     extra_path: str = field(default_factory=lambda: _env("MUSE2API_EXTRA_PATH", "/snap/bin"))
     site_url: str = field(default_factory=lambda: _env("MUSE2API_SITE", "https://muse.ai/"))
     login_wait: int = field(default_factory=lambda: int(_env("MUSE2API_LOGIN_WAIT", "60")))
@@ -82,9 +85,13 @@ class Config:
     # 浏览器回落到 ~/snap/chromium/common/chromium。
     # 所以必须落在 $HOME 下（不要用点开头的隐藏目录，snap 的 home 接口排除隐藏文件）。
     profile_root: str = field(
-        default_factory=lambda: _env("MUSE2API_PROFILE_ROOT",
-                                     os.path.join(os.path.expanduser("~"),
-                                                  "muse2api-profiles")))
+        default_factory=lambda: _env(
+            "MUSE2API_PROFILE_ROOT",
+            "/tmp/muse2api-profiles"
+            if _IS_VERCEL
+            else os.path.join(os.path.expanduser("~"), "muse2api-profiles"),
+        )
+    )
 
     # 鉴权
     api_key: str = field(default_factory=lambda: _env("MUSE2API_KEY", ""))
